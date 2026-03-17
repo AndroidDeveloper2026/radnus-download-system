@@ -1,0 +1,39 @@
+{
+  "name": "rds-elite-music-player",
+  "version": "1.0.0",
+  "description": "RDS Elite Offline Music Player",
+  "main": "electron/main.js",
+  "scripts": {
+    "dev": "concurrently -k \"npm run vite\" \"npm run electron-dev\"",
+    "vite": "vite",
+    "electron-dev": "wait-on http://localhost:5173 && cross-env NODE_ENV=development electron .",
+    "build": "vite build && electron-builder",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "lucide-react": "^0.577.0",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.2.1",
+    "concurrently": "^8.2.2",
+    "cross-env": "^7.0.3",
+    "electron": "^29.0.0",
+    "electron-builder": "^24.9.1",
+    "vite": "^5.0.12",
+    "wait-on": "^7.2.0"
+  },
+  "build": {
+    "appId": "com.radnus.rdselite",
+    "productName": "RDS Elite",
+    "win": {
+      "target": "nsis"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "node_modules/**/*"
+    ]
+  }
+}
