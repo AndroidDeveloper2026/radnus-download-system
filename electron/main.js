@@ -19,17 +19,59 @@ const IDX = { filter:{}, actor:{}, music:{}, singer:{}, writer:{}, year:{}, film
 
 function loadData() {
   try {
-    const sf = path.join(__dirname, '../Songsdata.json')
-    const pf = path.join(__dirname, '../Playlistdata.json')
-    if (fs.existsSync(sf)) {
+    // Build a prioritized list of base directories to search
+    const bases = [
+      // DEV: files are in electron/ folder next to main.js
+      path.join(__dirname),
+      // PRODUCTION (extraResources → resources/data/)
+      process.resourcesPath ? path.join(process.resourcesPath, 'data') : null,
+      // PRODUCTION fallback paths
+      process.resourcesPath ? path.join(process.resourcesPath, 'app', 'electron') : null,
+      process.resourcesPath ? path.join(process.resourcesPath, 'app') : null,
+      process.resourcesPath || null,
+      // Project root fallback (for dev with files in root)
+      path.join(__dirname, '..'),
+    ].filter(Boolean)
+
+    // Support all filename variations (yours vs standard)
+    const songNames     = ['songs_data.json', 'Songsdata.json', 'songsdata.json']
+    const playlistNames = ['playlists_data.json', 'Playlistdata.json', 'playlistdata.json']
+
+    let sf = null, pf = null
+
+    for (const base of bases) {
+      for (const name of songNames) {
+        if (sf) break
+        try {
+          const full = path.join(base, name)
+          if (fs.existsSync(full)) { sf = full; console.log('[RDS] Songs found:', full) }
+        } catch(_) {}
+      }
+      for (const name of playlistNames) {
+        if (pf) break
+        try {
+          const full = path.join(base, name)
+          if (fs.existsSync(full)) { pf = full; console.log('[RDS] Playlists found:', full) }
+        } catch(_) {}
+      }
+      if (sf && pf) break
+    }
+
+    if (sf) {
       SONGS = JSON.parse(fs.readFileSync(sf, 'utf-8'))
-      console.log('[RDS] Songs:', SONGS.length)
+      console.log('[RDS] Songs loaded:', SONGS.length)
       buildIndexes()
+    } else {
+      console.error('[RDS] songs_data.json NOT FOUND. Searched:', bases.join(' | '))
     }
-    if (fs.existsSync(pf)) {
+
+    if (pf) {
       PLAYLISTS = JSON.parse(fs.readFileSync(pf, 'utf-8'))
-      console.log('[RDS] Playlists:', Object.keys(PLAYLISTS).length)
+      console.log('[RDS] Playlists loaded:', Object.keys(PLAYLISTS).length)
+    } else {
+      console.error('[RDS] playlists_data.json NOT FOUND. Searched:', bases.join(' | '))
     }
+
   } catch(e) { console.error('[RDS] Load error:', e.message) }
 }
 
@@ -91,15 +133,48 @@ protocol.registerSchemesAsPrivileged([
 ])
 
 // ─── Window ───────────────────────────────────────────────────────────────────
+function getIconPath() {
+  // Windows taskbar needs a proper sized image
+  // Try PNG first (better for taskbar), then ICO
+  const candidates = [
+    path.join(__dirname, 'icon.png'),
+    path.join(__dirname, '..', 'build', 'icon.png'),
+    path.join(__dirname, 'icon.ico'),
+    path.join(__dirname, '..', 'build', 'icon.ico'),
+    process.resourcesPath ? path.join(process.resourcesPath, 'app', 'build', 'icon.png') : null,
+    process.resourcesPath ? path.join(process.resourcesPath, 'app', 'build', 'icon.ico') : null,
+    process.resourcesPath ? path.join(process.resourcesPath, 'app', 'electron', 'icon.png') : null,
+    process.resourcesPath ? path.join(process.resourcesPath, 'app', 'electron', 'icon.ico') : null,
+  ].filter(Boolean)
+
+  for (const p of candidates) {
+    try { if (fs.existsSync(p)) { console.log('[RDS] Icon found:', p); return p } } catch(_) {}
+  }
+  console.log('[RDS] No icon found')
+  return null
+}
+
 function createWindow() {
+  const iconPath = getIconPath()
+
   mainWindow = new BrowserWindow({
     width:1280, height:780, minWidth:960, minHeight:640,
     frame:false, resizable:true, backgroundColor:'#ffffff',
+    icon: iconPath || undefined,
     webPreferences: {
       preload:path.join(__dirname,'preload.js'),
       contextIsolation:true, nodeIntegration:false, sandbox:false, webSecurity:false,
     },
   })
+
+  // Set taskbar icon explicitly after window is ready
+  if (iconPath) {
+    mainWindow.once('ready-to-show', () => {
+      try { mainWindow.setIcon(iconPath) } catch(e) {}
+    })
+    try { mainWindow.setIcon(iconPath) } catch(e) {}
+  }
+
   isDev ? mainWindow.loadURL('http://localhost:5173')
         : mainWindow.loadFile(path.join(__dirname,'../dist/index.html'))
 }
@@ -276,13 +351,167 @@ handle('create-user-playlist',    (_,{name,songs})=>{
 handle('delete-user-playlist', (_,id)=>{ loadDB();DB.user_playlists=DB.user_playlists.filter(p=>p.id!==id);saveDB();return true })
 
 // ─── IPC: License ─────────────────────────────────────────────────────────────
-handle('license-get', ()=>{ loadDB();const a=DB.license.filter(l=>l.is_active===1);return a.length?a[a.length-1]:null })
-handle('license-activate', (_,{key,plan,expiresAt})=>{
-  loadDB();DB.license.forEach(l=>{l.is_active=0})
-  DB.license.push({id:nextId('lic'),key,plan,activated_at:new Date().toISOString(),expires_at:expiresAt,is_active:1})
-  saveDB();return {success:true}
+// ─── Machine ID — unique fingerprint of this PC ───────────────────────────────
+// Built from CPU, hostname, username — no internet needed, works offline
+function getMachineId() {
+  try {
+    const os = require('os')
+    const crypto = require('crypto')
+    const parts = [
+      os.hostname(),
+      os.platform(),
+      os.arch(),
+      os.userInfo().username,
+      // CPU model if available
+      (os.cpus()[0] || {}).model || '',
+    ].join('|')
+    return crypto.createHash('sha256').update(parts).digest('hex').slice(0, 16).toUpperCase()
+  } catch(e) {
+    return 'UNKNOWN'
+  }
+}
+
+handle('get-machine-id', () => getMachineId())
+
+handle('license-get', () => {
+  loadDB()
+  const machineId = getMachineId()
+  const active = DB.license.filter(l => {
+    if (l.is_active !== 1) return false
+    // If license has a machine binding, check it matches THIS machine
+    if (l.machine_id && l.machine_id !== machineId) {
+      console.log('[RDS] License rejected — wrong machine:', l.machine_id, '!==', machineId)
+      return false
+    }
+    return true
+  })
+  return active.length ? active[active.length - 1] : null
 })
-handle('license-deactivate', ()=>{ loadDB();DB.license.forEach(l=>{l.is_active=0});saveDB();return true })
+
+handle('license-activate', (_, { key, plan, expiresAt }) => {
+  loadDB()
+  const machineId = getMachineId()
+
+  // Check if this key is already used on a DIFFERENT machine
+  const existingOnOtherMachine = DB.license.find(l =>
+    l.key === key && l.machine_id && l.machine_id !== machineId
+  )
+  if (existingOnOtherMachine) {
+    return {
+      success: false,
+      message: 'This license key is already activated on another computer. Each key works on one computer only. Please contact Radnus Mobiles for a new key.'
+    }
+  }
+
+  // Deactivate all existing
+  DB.license.forEach(l => { l.is_active = 0 })
+
+  // Activate with machine binding
+  DB.license.push({
+    id:           nextId('lic'),
+    key,
+    plan,
+    machine_id:   machineId,   // ← binds to THIS machine
+    activated_at: new Date().toISOString(),
+    expires_at:   expiresAt,
+    is_active:    1,
+  })
+  saveDB()
+  console.log('[RDS] License activated for machine:', machineId)
+  return { success: true }
+})
+
+handle('license-deactivate', () => {
+  loadDB(); DB.license.forEach(l => { l.is_active = 0 }); saveDB(); return true
+})
+
+// ─── IPC: Download ────────────────────────────────────────────────────────────
+
+// Browse for download destination folder
+handle('browse-download-folder', async () => {
+  const r = await dialog.showOpenDialog(mainWindow, {
+    properties: ['openDirectory', 'createDirectory'],
+    title: 'Select Download Folder',
+    buttonLabel: 'Select Folder',
+  })
+  return r.canceled ? null : r.filePaths[0]
+})
+
+// Download songs — copies files from drive to destination folder
+// songs = [{ name, file_path, film_name }]
+// destFolder = target directory
+// Returns progress updates via event
+handle('download-songs', async (event, { songs, destFolder, createSubFolder, subFolderName }) => {
+  const results = { success: 0, failed: 0, skipped: 0, errors: [] }
+
+  try {
+    // Create subfolder if requested
+    let targetDir = destFolder
+    if (createSubFolder && subFolderName) {
+      targetDir = path.join(destFolder, subFolderName.replace(/[<>:"/\\|?*]/g, '_'))
+      if (!fs.existsSync(targetDir)) fs.mkdirSync(targetDir, { recursive: true })
+    }
+
+    for (let i = 0; i < songs.length; i++) {
+      const song = songs[i]
+      try {
+        const srcPath = remapPath(song.file_path)
+        if (!srcPath || !fs.existsSync(srcPath)) {
+          results.failed++
+          results.errors.push(`Not found: ${song.name}`)
+          // Send progress update
+          mainWindow.webContents.send('download-progress', {
+            current: i + 1, total: songs.length,
+            song: song.name, status: 'failed', ...results
+          })
+          continue
+        }
+
+        // Build destination filename — clean up invalid chars
+        const ext      = path.extname(srcPath) || '.mp3'
+        const safeName = song.name.replace(/[<>:"/\\|?*]/g, '_').substring(0, 100)
+        const destFile = path.join(targetDir, safeName + ext)
+
+        // Skip if already exists
+        if (fs.existsSync(destFile)) {
+          results.skipped++
+          mainWindow.webContents.send('download-progress', {
+            current: i + 1, total: songs.length,
+            song: song.name, status: 'skipped', ...results
+          })
+          continue
+        }
+
+        // Copy file
+        fs.copyFileSync(srcPath, destFile)
+        results.success++
+
+        // Send progress update every song
+        mainWindow.webContents.send('download-progress', {
+          current: i + 1, total: songs.length,
+          song: song.name, status: 'success', ...results
+        })
+
+      } catch (e) {
+        results.failed++
+        results.errors.push(`${song.name}: ${e.message}`)
+        mainWindow.webContents.send('download-progress', {
+          current: i + 1, total: songs.length,
+          song: song.name, status: 'error', ...results
+        })
+      }
+    }
+
+    // Open destination folder in Explorer when done
+    if (results.success > 0) {
+      require('electron').shell.openPath(targetDir)
+    }
+
+    return { done: true, targetDir, ...results }
+  } catch (e) {
+    return { done: true, error: e.message, ...results }
+  }
+})
 
 // Legacy stubs
 ;['db-get-films','db-get-playlists','db-get-playlist-songs','scan-folder','db-add-film',

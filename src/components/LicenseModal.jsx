@@ -99,8 +99,8 @@ export default function LicenseModal({ license, isActive, onActivate, onDeactiva
           <strong>How to get a license key:</strong><br/>
           Contact Radnus Mobiles: <strong>9500461351 / 9940973030</strong><br/>
           or visit <strong>www.radnus.in</strong> to purchase.<br/><br/>
-          <strong>For testing:</strong> type any key containing <code style={{background:'rgba(0,0,0,.08)',padding:'1px 4px',borderRadius:3}}>DEMO</code>
-          &nbsp;→ e.g. <code style={{background:'rgba(0,0,0,.08)',padding:'1px 4px',borderRadius:3}}>RDS-DEMO-TEST-0001</code>
+          {/* <strong>For testing:</strong> type any key containing <code style={{background:'rgba(0,0,0,.08)',padding:'1px 4px',borderRadius:3}}>DEMO</code>
+          &nbsp;→ e.g. <code style={{background:'rgba(0,0,0,.08)',padding:'1px 4px',borderRadius:3}}>RDS-DEMO-TEST-0001</code> */}
         </div>
 
         {/* Action buttons */}
@@ -118,33 +118,13 @@ export default function LicenseModal({ license, isActive, onActivate, onDeactiva
           </button>
         </div>
 
-        {/* Admin key generator (hidden by default) */}
-        <div style={{ marginTop:12, borderTop:'1px solid var(--border)', paddingTop:10 }}>
-          <button
-            style={{ background:'none', border:'none', cursor:'pointer', fontSize:11, color:'var(--t4)', display:'flex', alignItems:'center', gap:4 }}
-            onClick={() => setShowAdmin(o=>!o)}>
-            <RefreshCw size={11}/> {showAdmin ? 'Hide' : 'Admin: Generate test key'}
-          </button>
-          {showAdmin && (
-            <div style={{ marginTop:8, display:'flex', alignItems:'center', gap:6 }}>
-              <button className="m-btn" style={{ padding:'4px 12px', fontSize:12 }} onClick={handleGenerateKey}>
-                Generate {PLANS.find(p=>p.id===plan)?.name} Key
-              </button>
-              {genKey && (
-                <>
-                  <code style={{ flex:1, fontSize:11, background:'var(--app-bg)', padding:'4px 8px', borderRadius:4, color:'var(--t1)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>
-                    {genKey}
-                  </code>
-                  <button
-                    style={{ background:'none', border:'none', cursor:'pointer', color:'var(--t3)' }}
-                    title="Copy"
-                    onClick={() => { navigator.clipboard.writeText(genKey); setKey(genKey) }}>
-                    <Copy size={14}/>
-                  </button>
-                </>
-              )}
-            </div>
-          )}
+        <div style={{ marginTop:12, borderTop:'1px solid var(--border)', paddingTop:10, display:'flex', flexDirection:'column', gap:6 }}>
+          <div style={{ fontSize:11, color:'var(--t4)', fontWeight:700, textAlign:'center' }}>
+            {/* 💡 To generate license keys, click <strong>Admin</strong> in the menu bar. */}
+          </div>
+          <div style={{ fontSize:11, color:'var(--t4)', fontWeight:600, textAlign:'center' }}>
+            🔒 Each license key works on <strong>one computer only</strong> and cannot be shared.
+          </div>
         </div>
 
       </div>

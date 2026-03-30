@@ -27,4 +27,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getLicense:           ()      => ipcRenderer.invoke('license-get'),
   activateLicense:      (d)     => ipcRenderer.invoke('license-activate', d),
   deactivateLicense:    ()      => ipcRenderer.invoke('license-deactivate'),
+  getMachineId:         ()      => ipcRenderer.invoke('get-machine-id'),
+
+  // Download
+  browseDownloadFolder: ()      => ipcRenderer.invoke('browse-download-folder'),
+  downloadSongs:        (d)     => ipcRenderer.invoke('download-songs', d),
+  onDownloadProgress:   (cb)    => ipcRenderer.on('download-progress', (_e, data) => cb(data)),
+  offDownloadProgress:  ()      => ipcRenderer.removeAllListeners('download-progress'),
 })

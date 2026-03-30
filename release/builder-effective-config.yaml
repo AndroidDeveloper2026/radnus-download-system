@@ -1,0 +1,30 @@
+directories:
+  output: release
+  buildResources: build
+appId: com.rds.elite
+productName: RDS Elite
+asar: false
+files:
+  - filter:
+      - dist/**/*
+      - electron/**/*
+      - build/icon.ico
+      - build/icon.png
+      - package.json
+extraResources:
+  - from: Songsdata.json
+    to: data/songs_data.json
+  - from: Playlistdata.json
+    to: data/playlists_data.json
+win:
+  target: nsis
+  icon: build/icon.ico
+  forceCodeSigning: false
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: RDS Elite
+electronVersion: 29.4.6

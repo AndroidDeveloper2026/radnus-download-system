@@ -95,7 +95,7 @@ export default function SongsBrowser({ songs=[], contextLabel='', currentSong, o
             <div
               key={`${s.id}-${i}`}
               className={`s-item${isPlaying?' playing':isChecked?' checked':''}`}
-              onDoubleClick={() => onPlay(s)}
+              onDoubleClick={() => onPlay(s, filtered)}
               onClick={() => onSongFocus && onSongFocus(s)}
               title={`${s.name}\n${s.film_name||''} ${s.year?'('+s.year+')':''}\n${s.file_path||''}`}
             >
@@ -110,7 +110,7 @@ export default function SongsBrowser({ songs=[], contextLabel='', currentSong, o
               </span>
               {s.size>0 && <span className="s-dur">{fmtSize(s.size)}</span>}
               <div className="s-acts">
-                <button className="s-act" onClick={e=>{e.stopPropagation();onPlay(s)}} title="Play">
+                <button className="s-act" onClick={e=>{e.stopPropagation();onPlay(s, filtered)}} title="Play">
                   <Play size={10}/> Play
                 </button>
                 <button className="s-act add-btn" onClick={e=>{e.stopPropagation();onAddToPlaylist(s)}} title="Add to queue">
